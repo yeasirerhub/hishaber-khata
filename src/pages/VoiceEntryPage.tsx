@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, MicOff, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useStore } from '../lib/store';
+import { useAuth } from '../auth/AuthContext';
+import { api } from '../lib/api';
 import { activeRows, byId } from '../lib/calc';
 import { todayISO } from '../lib/format';
 import { categoryIcon } from '../lib/icons';
@@ -16,6 +18,13 @@ interface ParsedEntry {
   walletId: string;
   categoryId: string;
   note: string;
+}
+
+interface AiEntry {
+  type?: unknown;
+  amount?: unknown;
+  categoryId?: unknown;
+  note?: unknown;
 }
 
 const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
@@ -116,23 +125,41 @@ function parseVoiceEntries(text: string, records: RecordRow[], activeBookId: str
   return out;
 }
 
+function mapAiEntries(raw: AiEntry[], allCats: RecordRow[], walletId: string, fallbackNote: string): ParsedEntry[] {
+  const out: ParsedEntry[] = [];
+  for (const item of raw) {
+    const amount = Math.round(Number(item?.amount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0) continue;
+    const type: 'income' | 'expense' = item?.type === 'income' ? 'income' : 'expense';
+    const fit = allCats.filter((c) => c.data.type === type || c.data.type === 'both');
+    const cat = fit.find((c) => c.id === String(item?.categoryId ?? '')) ?? fit[0];
+    const note = String(item?.note ?? '').trim().slice(0, 200) || fallbackNote;
+    out.push({
+      key: `${Date.now()}-ai-${out.length}`,
+      type,
+      amount,
+      walletId,
+      categoryId: cat?.id ?? '',
+      note,
+    });
+    if (out.length >= 30) break;
+  }
+  return out;
+}
+
 export function VoiceEntryPage() {
   const { records, activeBookId, create, toast } = useStore();
+  const { getToken, mode } = useAuth();
   const [supported, setSupported] = useState(true);
   const [listening, setListening] = useState(false);
+  const [parsing, setParsing] = useState(false);
   const [transcript, setTranscript] = useState('');
   const [interim, setInterim] = useState('');
   const [manual, setManual] = useState('');
   const [entries, setEntries] = useState<ParsedEntry[]>([]);
   const [saving, setSaving] = useState(false);
-  const [autoAdd, setAutoAdd] = useState(true);
   const recognitionRef = useRef<any>(null);
   const transcriptRef = useRef('');
-  const autoAddRef = useRef(true);
-
-  useEffect(() => {
-    autoAddRef.current = autoAdd;
-  }, [autoAdd]);
 
   useEffect(() => {
     const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -171,28 +198,43 @@ export function VoiceEntryPage() {
     }
   };
 
-  const finalize = async (text: string) => {
+  const analyze = async (text: string) => {
     const clean = text.trim();
-    if (!clean) return;
-    const parsed = parseVoiceEntries(clean, records, activeBookId);
-    if (parsed.length === 0) {
-      toast('No amount found. Say something like "500 taka khawa, 1000 taka salary".', 'info');
-      return;
-    }
-    if (autoAddRef.current) {
-      try {
-        const done = await createEntries(parsed);
-        const income = parsed.filter((e) => e.type === 'income').length;
-        const expense = parsed.length - income;
-        toast(`${done} entries added: ${expense} expense, ${income} income.`, 'success');
-        setEntries([]);
-      } catch {
-        toast('Could not add every entry. Review them below.', 'error');
-        setEntries(parsed);
+    if (!clean || parsing) return;
+    setParsing(true);
+    try {
+      const wallet = wallets.find((w) => w.data.isDefault) ?? wallets[0];
+      let parsed: ParsedEntry[] = [];
+
+      if (mode === 'clerk' && allCats.length > 0) {
+        try {
+          const token = await getToken();
+          if (token) {
+            const res = await api.post<{ entries?: AiEntry[] }>(token, '/voice/parse', {
+              text: clean,
+              categories: allCats.map((c) => ({
+                id: c.id,
+                name: String(c.data.name ?? ''),
+                type: String(c.data.type ?? 'expense'),
+              })),
+            });
+            parsed = mapAiEntries(res.entries ?? [], allCats, wallet?.id ?? '', clean);
+          }
+        } catch {
+          // Fall back to the simple local parser below.
+        }
       }
-    } else {
+
+      if (parsed.length === 0) parsed = parseVoiceEntries(clean, records, activeBookId);
+      if (parsed.length === 0) {
+        setEntries([]);
+        toast('No amount found. Say something like "500 taka khawa, 1000 taka salary".', 'info');
+        return;
+      }
       setEntries(parsed);
-      toast(`Found ${parsed.length} ${parsed.length === 1 ? 'entry' : 'entries'}. Review and add.`, 'success');
+      toast(`Found ${parsed.length} ${parsed.length === 1 ? 'entry' : 'entries'}. Check and add.`, 'success');
+    } finally {
+      setParsing(false);
     }
   };
 
@@ -209,11 +251,12 @@ export function VoiceEntryPage() {
       rec.interimResults = true;
       rec.maxAlternatives = 1;
       transcriptRef.current = '';
+      setEntries([]);
       rec.onstart = () => setListening(true);
       rec.onend = () => {
         setListening(false);
         setInterim('');
-        void finalize(transcriptRef.current || transcriptRef.current);
+        void analyze(transcriptRef.current);
       };
       rec.onerror = (e: any) => {
         setListening(false);
@@ -255,28 +298,6 @@ export function VoiceEntryPage() {
     setListening(false);
   };
 
-  const runParse = (text: string, addNow: boolean) => {
-    const parsed = parseVoiceEntries(text, records, activeBookId);
-    if (parsed.length === 0) {
-      toast('No amount found. Say something like "500 taka khawa, 1000 taka salary".', 'info');
-      return;
-    }
-    if (addNow) {
-      void createEntries(parsed)
-        .then((done) => {
-          toast(`${done} entries added.`, 'success');
-          setEntries([]);
-        })
-        .catch(() => {
-          toast('Could not add every entry. Review them below.', 'error');
-          setEntries(parsed);
-        });
-    } else {
-      setEntries(parsed);
-      toast(`Found ${parsed.length} ${parsed.length === 1 ? 'entry' : 'entries'}.`, 'success');
-    }
-  };
-
   const addAll = async () => {
     if (entries.length === 0) return;
     try {
@@ -296,11 +317,16 @@ export function VoiceEntryPage() {
     setEntries((prev) => prev.filter((e) => e.key !== key));
   };
 
+  const groups = [
+    { label: 'Income', rows: entries.filter((e) => e.type === 'income') },
+    { label: 'Expense', rows: entries.filter((e) => e.type === 'expense') },
+  ];
+
   return (
     <>
       <PageHeader
         title="Voice Entry"
-        description="Speak in Bangla. Say many expenses and incomes in one go; the app separates them and adds each entry."
+        description="Speak many income and expenses in Bangla. AI separates them and picks a category. Check the list, then add."
         backTo="/"
       />
 
@@ -310,7 +336,9 @@ export function VoiceEntryPage() {
             <h2 id="voice-card-title">Listen</h2>
             <p>Tap the mic, speak, then tap stop. Example: "500 taka khawa, 200 taka bus, 1000 taka salary, 300 taka bonus".</p>
           </div>
-          <Badge tone={listening ? 'warning' : 'neutral'}>{listening ? 'Listening' : supported ? 'Ready' : 'Not supported'}</Badge>
+          <Badge tone={listening ? 'warning' : parsing ? 'primary' : 'neutral'}>
+            {listening ? 'Listening' : parsing ? 'Reading' : supported ? 'Ready' : 'Not supported'}
+          </Badge>
         </div>
 
         {!supported && (
@@ -321,14 +349,12 @@ export function VoiceEntryPage() {
 
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
           {listening ? (
-            <Button icon={MicOff} variant="danger" onClick={stopListening}>Stop and add</Button>
+            <Button icon={MicOff} variant="danger" onClick={stopListening}>Stop</Button>
           ) : (
-            <Button icon={Mic} onClick={startListening} disabled={!supported}>Start listening</Button>
+            <Button icon={Mic} onClick={startListening} disabled={!supported || parsing} loading={parsing}>
+              {parsing ? 'Reading' : 'Start listening'}
+            </Button>
           )}
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <input type="checkbox" checked={autoAdd} onChange={(e) => setAutoAdd(e.target.checked)} />
-            <span>Add automatically</span>
-          </label>
         </div>
 
         {(transcript || interim) && (
@@ -346,7 +372,7 @@ export function VoiceEntryPage() {
         <div className="card-head">
           <div>
             <h2 id="manual-title">Or type it</h2>
-            <p>Type many entries separated by commas, "and", or "then".</p>
+            <p>Type many entries in one sentence. AI separates income and expense and picks categories.</p>
           </div>
         </div>
         <Field label="Sentence" htmlFor="voice-manual">
@@ -359,11 +385,8 @@ export function VoiceEntryPage() {
           />
         </Field>
         <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
-          <Button icon={Sparkles} onClick={() => runParse(manual, autoAdd)} disabled={!manual.trim()}>
-            {autoAdd ? 'Parse and add' : 'Parse text'}
-          </Button>
-          <Button variant="secondary" onClick={() => runParse(manual, false)} disabled={!manual.trim()}>
-            Review first
+          <Button icon={Sparkles} loading={parsing} onClick={() => void analyze(manual)} disabled={!manual.trim() || parsing}>
+            {parsing ? 'Reading' : 'Read and review'}
           </Button>
           <Button
             variant="ghost"
@@ -372,6 +395,7 @@ export function VoiceEntryPage() {
               setInterim('');
               setManual('');
               setEntries([]);
+              transcriptRef.current = '';
             }}
           >
             Clear
@@ -384,57 +408,71 @@ export function VoiceEntryPage() {
           <div className="card-head">
             <div>
               <h2 id="preview-title">Review entries</h2>
-              <p>Check each entry, then add them all.</p>
+              <p>Income and expense are listed separately. Check each entry, then add them all.</p>
             </div>
             <Button icon={Plus} loading={saving} onClick={() => void addAll()}>Add all</Button>
           </div>
-          <div className="list">
-            {entries.map((e) => {
-              const rowCats = allCats.filter((c) => c.data.type === e.type || c.data.type === 'both');
-              return (
-                <div key={e.key} className="list-row" style={{ alignItems: 'flex-start', gap: 12 }}>
-                  <SwatchTile color={byId(records, e.walletId)?.data.color || 'teal'} icon={categoryIcon(byId(records, e.categoryId)?.data.name)} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="form-grid form-grid-2">
-                      <Field label="Type">
-                        <Select value={e.type} onChange={(ev) => updateEntry(e.key, { type: ev.target.value as 'income' | 'expense' })}>
-                          <option value="expense">Expense</option>
-                          <option value="income">Income</option>
-                        </Select>
-                      </Field>
-                      <Field label="Amount">
-                        <Input
-                          type="number"
-                          inputMode="decimal"
-                          value={String(e.amount)}
-                          onChange={(ev) => updateEntry(e.key, { amount: Number(ev.target.value) || 0 })}
-                        />
-                      </Field>
-                      <Field label="Wallet">
-                        <Select value={e.walletId} onChange={(ev) => updateEntry(e.key, { walletId: ev.target.value })}>
-                          <option value="">Choose a wallet</option>
-                          {wallets.map((w) => <option key={w.id} value={w.id}>{w.data.name}</option>)}
-                        </Select>
-                      </Field>
-                      <Field label="Category">
-                        <Select value={e.categoryId} onChange={(ev) => updateEntry(e.key, { categoryId: ev.target.value })}>
-                          <option value="">Choose a category</option>
-                          {rowCats.map((c) => <option key={c.id} value={c.id}>{c.data.name}</option>)}
-                        </Select>
-                      </Field>
+          {groups.map((group) => group.rows.length === 0 ? null : (
+            <div key={group.label} style={{ marginTop: 12 }}>
+              <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>{group.label} ({group.rows.length})</h3>
+              <div className="list">
+                {group.rows.map((e) => {
+                  const rowCats = allCats.filter((c) => c.data.type === e.type || c.data.type === 'both');
+                  return (
+                    <div key={e.key} className="list-row" style={{ alignItems: 'flex-start', gap: 12 }}>
+                      <SwatchTile color={byId(records, e.walletId)?.data.color || 'teal'} icon={categoryIcon(byId(records, e.categoryId)?.data.name)} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="form-grid form-grid-2">
+                          <Field label="Type">
+                            <Select
+                              value={e.type}
+                              onChange={(ev) => {
+                                const nextType = ev.target.value as 'income' | 'expense';
+                                const fitCat =
+                                  rowCats.find((c) => c.id === e.categoryId && (c.data.type === nextType || c.data.type === 'both')) ??
+                                  allCats.find((c) => c.data.type === nextType || c.data.type === 'both');
+                                updateEntry(e.key, { type: nextType, ...(fitCat ? { categoryId: fitCat.id } : {}) });
+                              }}
+                            >
+                              <option value="expense">Expense</option>
+                              <option value="income">Income</option>
+                            </Select>
+                          </Field>
+                          <Field label="Amount">
+                            <Input
+                              type="number"
+                              inputMode="decimal"
+                              value={String(e.amount)}
+                              onChange={(ev) => updateEntry(e.key, { amount: Number(ev.target.value) || 0 })}
+                            />
+                          </Field>
+                          <Field label="Wallet">
+                            <Select value={e.walletId} onChange={(ev) => updateEntry(e.key, { walletId: ev.target.value })}>
+                              <option value="">Choose a wallet</option>
+                              {wallets.map((w) => <option key={w.id} value={w.id}>{w.data.name}</option>)}
+                            </Select>
+                          </Field>
+                          <Field label="Category">
+                            <Select value={e.categoryId} onChange={(ev) => updateEntry(e.key, { categoryId: ev.target.value })}>
+                              <option value="">Choose a category</option>
+                              {rowCats.map((c) => <option key={c.id} value={c.id}>{c.data.name}</option>)}
+                            </Select>
+                          </Field>
+                        </div>
+                        <p style={{ margin: '8px 0 0', fontSize: 13, opacity: 0.7 }}>{e.note}</p>
+                        <div style={{ marginTop: 6 }}>
+                          <Money amount={e.amount} tone={e.type === 'income' ? 'income' : 'expense'} signed />
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="sm" icon={Trash2} onClick={() => removeEntry(e.key)} aria-label="Remove entry">
+                        <span className="sr-only">Remove</span>
+                      </Button>
                     </div>
-                    <p style={{ margin: '8px 0 0', fontSize: 13, opacity: 0.7 }}>{e.note}</p>
-                    <div style={{ marginTop: 6 }}>
-                      <Money amount={e.amount} tone={e.type === 'income' ? 'income' : 'expense'} signed />
-                    </div>
-                  </div>
-                  <Button variant="ghost" size="sm" icon={Trash2} onClick={() => removeEntry(e.key)} aria-label="Remove entry">
-                    <span className="sr-only">Remove</span>
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </section>
       )}
 
@@ -443,7 +481,7 @@ export function VoiceEntryPage() {
           <EmptyState
             icon={Mic}
             title="No entries prepared yet"
-            body="Speak or type many entries at once. Income and expense are detected per sentence part and added separately."
+            body="Speak or type many entries at once. Income and expense are separated and given a category. Check the review list, then tap Add all."
           />
         </div>
       )}

@@ -6,6 +6,8 @@ type Bindings = {
   DATABASE_URL?: string;
   CLERK_SECRET_KEY?: string;
   APP_ORIGINS?: string;
+  GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
 };
 
 type Variables = {
@@ -400,6 +402,135 @@ app.delete('/api/books/:id', async (c) => {
   await sql`DELETE FROM ay_records WHERE book_id = ${id} AND user_id = ${userId}`;
   await sql`DELETE FROM ay_books WHERE id = ${id} AND user_id = ${userId}`;
   return c.json({ ok: true });
+});
+
+const VOICE_SYSTEM_PROMPT = `You are a bookkeeping parser for a Bangladeshi personal finance app.
+The user speaks in Bangla, Bangla written with English letters (romanized), English, or a mix.
+Extract every separate income and expense transaction from the text.
+
+Rules:
+1. Split the text into individual transactions even when there is no punctuation. Words like "ar", "ebong", "tarpor", "and", "then", "আর", "এবং", "তারপর" often separate items.
+2. Decide the type of each item from its meaning, not only from keywords.
+   - income: salary, বেতন, বোনাস, আয়, জমা, পেলাম, পেয়েছি, পাওনা, লাভ, সুদ, ফেরত পেলাম, income, earned, received, got, profit.
+   - expense: খরচ, বাজার, খাওয়া, বাস ভাড়া, রিকশা, বিল, কেনা, কিনেছি, দিয়েছি, পরিশোধ, ভাড়া, expense, spent, paid, bought, bill, rent, fare, cost.
+   If someone paid the speaker, it is income. If the speaker paid, it is expense.
+3. Amounts may use Bangla digits (৫০০), English digits, commas, or words like "paanch shoto", "hazar", "lakh". Convert each amount to a number. If one item mentions more than one amount, create one entry per amount. Never invent an amount. Skip parts with no amount.
+4. Choose one categoryId from the provided category list. The category type must fit the entry type (income category for income; expense or both for expense). Pick the closest meaning. If nothing fits, use the first category of that type.
+5. The note is a short description of the item in the same language as the speech, without the amount. Keep it under 80 characters.
+6. Output only JSON that matches the schema. Use at most 30 entries.`;
+
+const GEMINI_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    entries: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          type: { type: 'STRING', enum: ['income', 'expense'] },
+          amount: { type: 'NUMBER' },
+          categoryId: { type: 'STRING' },
+          note: { type: 'STRING' },
+        },
+        required: ['type', 'amount', 'categoryId', 'note'],
+      },
+    },
+  },
+  required: ['entries'],
+};
+
+app.post('/api/voice/parse', async (c) => {
+  const apiKey = c.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return c.json({ error: 'AI parsing is not connected. Add GEMINI_API_KEY to the Worker secrets.' }, 503);
+  }
+
+  const body = (await c.req.json().catch(() => null)) as
+    | {
+        text?: unknown;
+        categories?: { id?: unknown; name?: unknown; type?: unknown }[];
+      }
+    | null;
+  const text = typeof body?.text === 'string' ? body.text.trim().slice(0, 4000) : '';
+  if (!text) return c.json({ error: 'Speak or type something first.' }, 400);
+
+  const categories = (Array.isArray(body?.categories) ? body.categories : [])
+    .slice(0, 100)
+    .map((cat) => ({
+      id: String(cat?.id ?? '').slice(0, 80),
+      name: String(cat?.name ?? '').trim().slice(0, 80),
+      type: String(cat?.type ?? 'expense').slice(0, 20),
+    }))
+    .filter((cat) => cat.id && cat.name);
+  if (!categories.length) return c.json({ error: 'No categories found.' }, 400);
+
+  const model = encodeURIComponent((c.env.GEMINI_MODEL || 'gemini-3.5-flash').trim());
+  const categoryLines = categories.map((cat) => `- id: ${cat.id} | name: ${cat.name} | type: ${cat.type}`).join('\n');
+
+  let res: Response;
+  try {
+    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: VOICE_SYSTEM_PROMPT }] },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: `Categories:\n${categoryLines}\n\nSpoken text:\n${text}` }],
+          },
+        ],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_SCHEMA,
+        },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (err) {
+    console.error('Gemini request failed', err);
+    return c.json({ error: 'AI could not be reached. Try again.' }, 502);
+  }
+
+  const data = (await res.json().catch(() => null)) as any;
+  if (!res.ok) {
+    console.error('Gemini error', res.status, data?.error?.message ?? '');
+    return c.json({ error: 'AI could not read the sentence. Try again.' }, 502);
+  }
+
+  const rawText = (data?.candidates?.[0]?.content?.parts ?? [])
+    .map((part: any) => (typeof part?.text === 'string' ? part.text : ''))
+    .join('')
+    .trim();
+  let parsed: any = null;
+  try {
+    parsed = JSON.parse(rawText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, ''));
+  } catch {
+    return c.json({ error: 'AI sent an answer in the wrong format. Try again.' }, 502);
+  }
+
+  const allowed = new Set(categories.map((cat) => cat.id));
+  const entries = (Array.isArray(parsed?.entries) ? parsed.entries : [])
+    .slice(0, 30)
+    .map((entry: any) => {
+      const type = entry?.type === 'income' ? 'income' : 'expense';
+      const amount = Math.round(Number(entry?.amount) * 100) / 100;
+      const fit = categories.filter((cat) => cat.type === type || cat.type === 'both');
+      const categoryId = allowed.has(String(entry?.categoryId)) && fit.some((cat) => cat.id === String(entry?.categoryId))
+        ? String(entry.categoryId)
+        : fit[0]?.id ?? categories[0].id;
+      return {
+        type,
+        amount,
+        categoryId,
+        note: String(entry?.note ?? '').trim().slice(0, 200),
+      };
+    })
+    .filter((entry: { amount: number }) => Number.isFinite(entry.amount) && entry.amount > 0);
+
+  if (!entries.length) return c.json({ error: 'No amount found in the sentence.' }, 422);
+  return c.json({ entries });
 });
 
 app.notFound((c) => c.json({ error: 'Not found.' }, 404));
