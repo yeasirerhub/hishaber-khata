@@ -411,6 +411,9 @@ export function AppShell() {
               <Bell size={20} aria-hidden="true" />
               {unreadCount > 0 && <span className="bell-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
             </Link>
+            <button type="button" className="icon-btn" aria-label="Sign out" onClick={() => setLogoutOpen(true)}>
+              <LogOut size={20} aria-hidden="true" />
+            </button>
             <Link to="/profile" className="topbar-avatar" aria-label="Open profile">
               <Avatar name={profile.name || auth.user?.name || 'Hishaber Khata'} image={auth.user?.imageUrl || profile.avatar} />
             </Link>
