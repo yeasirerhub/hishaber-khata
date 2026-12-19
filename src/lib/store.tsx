@@ -290,11 +290,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (kind: Kind, rowData: Record<string, any>, bookId?: string | null): Promise<RecordRow> => {
       if (!data) throw new Error('Data is not loaded yet.');
       const rowBookId = bookId === undefined ? activeBookId : bookId;
+      // When no label/note is given, use the selected category name as the label.
+      const catName = (id: any) => (data?.records ?? []).find((r: any) => r.id === id && r.kind === 'category')?.data?.name;
+      const nextData = { ...rowData };
+      if (kind === 'quick' && !String(nextData.label ?? '').trim() && nextData.categoryId) {
+        const name = catName(nextData.categoryId);
+        if (name) nextData.label = String(name).trim();
+      }
+      if ((kind === 'transaction' || kind === 'recurring') && !String(nextData.note ?? '').trim() && nextData.categoryId) {
+        const name = catName(nextData.categoryId);
+        if (name) nextData.note = String(name).trim();
+      }
       const temp: RecordRow = {
         id: uid(),
         kind,
         bookId: rowBookId || null,
-        data: rowData,
+        data: nextData,
         deletedAt: null,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -308,7 +319,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         id: temp.id,
         kind,
         bookId: temp.bookId,
-        data: rowData,
+        data: nextData,
       });
       setData((prev) => (prev ? { ...prev, records: [...prev.records, created] } : prev));
       return created;

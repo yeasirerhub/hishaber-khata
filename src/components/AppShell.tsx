@@ -21,6 +21,7 @@ import {
   LogOut,
   Menu,
   MessagesSquare,
+  Mic,
   PanelLeftClose,
   PiggyBank,
   Pencil,
@@ -75,6 +76,7 @@ const NAV_GROUPS: NavGroup[] = [
       { to: '/savings', label: 'Savings', icon: PiggyBank },
       { to: '/recurring', label: 'Recurring', icon: Repeat2 },
       { to: '/quick-entries', label: 'Quick Entries', icon: Zap },
+      { to: '/voice-entry', label: 'Voice Entry', icon: Mic },
     ],
   },
   {

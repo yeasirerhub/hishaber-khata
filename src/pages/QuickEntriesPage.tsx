@@ -153,10 +153,10 @@ function QuickFormModal({ open, onClose, entry }: { open: boolean; onClose: () =
   const submit = async () => {
     const clean = label.trim();
     const value = Number(amount);
-    if (!clean) { setError('Give this quick entry a short label.'); return; }
     if (!(value > 0)) { setError('Enter an amount greater than zero.'); return; }
     if (!walletId) { setError('Choose a wallet.'); return; }
     if (!categoryId) { setError('Choose a category.'); return; }
+    if (!clean && !byId(records, categoryId)?.data?.name) { setError('Give this quick entry a short label.'); return; }
     setSaving(true);
     try {
       const data = { ...(entry?.data ?? {}), label: clean, type, amount: value, walletId, categoryId, note: note.trim() };

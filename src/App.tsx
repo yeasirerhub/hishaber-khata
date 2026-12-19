@@ -18,6 +18,7 @@ import { BudgetsPage } from './pages/BudgetsPage';
 import { SavingsDetailPage, SavingsPage } from './pages/SavingsPages';
 import { RecurringPage } from './pages/RecurringPage';
 import { QuickEntriesPage } from './pages/QuickEntriesPage';
+import { VoiceEntryPage } from './pages/VoiceEntryPage';
 import { TasksPage } from './pages/TasksPage';
 import { NoteEditorPage, NoteLabelsPage, NotesPage, NotesTrashPage } from './pages/NotesPages';
 import {
@@ -123,6 +124,7 @@ export function App() {
         <Route path="/savings/:id" element={<SavingsDetailPage />} />
         <Route path="/recurring" element={<RecurringPage />} />
         <Route path="/quick-entries" element={<QuickEntriesPage />} />
+        <Route path="/voice-entry" element={<VoiceEntryPage />} />
         <Route path="/tasks" element={<TasksPage />} />
 
         <Route path="/notes" element={<NotesPage />} />
