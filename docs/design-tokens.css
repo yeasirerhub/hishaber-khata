@@ -1,0 +1,604 @@
+/*
+ * Ay Bay web app - design tokens
+ * Direction: "Khata Paper" (see docs/UI-DESIGN-DIRECTION.md)
+ *
+ * Three layers: primitive -> semantic -> component.
+ * Light theme is the default. Dark theme uses <html data-theme="dark">.
+ * Components must use semantic or component tokens, not primitive values.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* ============================================================
+   * 1. PRIMITIVES
+   * ============================================================ */
+
+  /* Sand - warm neutral */
+  --color-sand-50: #FBF8F2;
+  --color-sand-100: #F5EFE4;
+  --color-sand-200: #EAE1D1;
+  --color-sand-300: #D9CCB6;
+  --color-sand-400: #B4A58D;
+  --color-sand-500: #8C7D66;
+  --color-sand-600: #6B5F4E;
+  --color-sand-700: #514638;
+  --color-sand-800: #352E26;
+  --color-sand-900: #211C17;
+  --color-sand-950: #14110D;
+  --color-paper: #FFFDF8;
+
+  /* Teal - brand */
+  --color-teal-50: #EEF8F7;
+  --color-teal-100: #D9F0EE;
+  --color-teal-200: #B2E2DE;
+  --color-teal-300: #7BCBC6;
+  --color-teal-400: #3BA9A5;
+  --color-teal-500: #178A88;
+  --color-teal-600: #0D6E70;
+  --color-teal-700: #0B585C;
+  --color-teal-800: #0A4649;
+  --color-teal-900: #0A3639;
+  --color-teal-950: #062426;
+
+  /* Green - income and success */
+  --color-green-50: #EBF7EF;
+  --color-green-100: #D3EEDB;
+  --color-green-200: #A9DDBB;
+  --color-green-300: #72C491;
+  --color-green-400: #3EA66A;
+  --color-green-500: #1F8A50;
+  --color-green-600: #167044;
+  --color-green-700: #125A38;
+  --color-green-800: #10482E;
+  --color-green-900: #0D3A26;
+
+  /* Red - expense and danger */
+  --color-red-50: #FDF0EE;
+  --color-red-100: #FADDD9;
+  --color-red-200: #F3B8B0;
+  --color-red-300: #E88A7E;
+  --color-red-400: #DA5B4C;
+  --color-red-500: #C43D30;
+  --color-red-600: #A82C20;
+  --color-red-700: #87231A;
+  --color-red-800: #6A1E17;
+  --color-red-900: #521914;
+
+  /* Amber - accent, stars, premium, warning */
+  --color-amber-50: #FFF8E8;
+  --color-amber-100: #FDECC8;
+  --color-amber-200: #FAD88E;
+  --color-amber-300: #F5BE4F;
+  --color-amber-400: #EFA01F;
+  --color-amber-500: #D9860C;
+  --color-amber-600: #B86A06;
+  --color-amber-700: #935205;
+  --color-amber-800: #744106;
+  --color-amber-900: #5C3407;
+
+  /* Blue - swatch only */
+  --color-blue-50: #EFF5FC;
+  --color-blue-100: #DCE8F8;
+  --color-blue-200: #B9D1F0;
+  --color-blue-300: #8DB3E4;
+  --color-blue-400: #5C8FD2;
+  --color-blue-500: #356FB8;
+  --color-blue-600: #245896;
+  --color-blue-700: #1E4575;
+  --color-blue-800: #1A375B;
+  --color-blue-900: #162C45;
+
+  /* Rose - swatch only */
+  --color-rose-50: #FDF1F5;
+  --color-rose-100: #F8DFE7;
+  --color-rose-200: #F0C1D1;
+  --color-rose-300: #E397B0;
+  --color-rose-400: #D06A8C;
+  --color-rose-500: #B8456A;
+  --color-rose-600: #9A3356;
+  --color-rose-700: #7A2540;
+  --color-rose-800: #5F1F33;
+  --color-rose-900: #4A1A28;
+
+  /* Olive - swatch only */
+  --color-olive-50: #F5F8EE;
+  --color-olive-100: #E4EDD2;
+  --color-olive-200: #CBDBA9;
+  --color-olive-300: #ABC37C;
+  --color-olive-400: #8AA756;
+  --color-olive-500: #6C893C;
+  --color-olive-600: #566E2F;
+  --color-olive-700: #435725;
+  --color-olive-800: #34441E;
+  --color-olive-900: #2A3619;
+
+  /* Slate - swatch only */
+  --color-slate-50: #F2F5F6;
+  --color-slate-100: #E2E8EA;
+  --color-slate-200: #C8D3D7;
+  --color-slate-300: #A6B6BC;
+  --color-slate-400: #7F939B;
+  --color-slate-500: #62767E;
+  --color-slate-600: #4C5E65;
+  --color-slate-700: #3D4C52;
+  --color-slate-800: #2E3A3F;
+  --color-slate-900: #232D31;
+
+  /* Clay - swatch only */
+  --color-clay-50: #FBF3ED;
+  --color-clay-100: #F2E1D4;
+  --color-clay-200: #E5C7B0;
+  --color-clay-300: #D3A583;
+  --color-clay-400: #BF8158;
+  --color-clay-500: #A6633D;
+  --color-clay-600: #8A4D2B;
+  --color-clay-700: #6E3A1C;
+  --color-clay-800: #592F1A;
+  --color-clay-900: #482718;
+
+  /* Night - dark neutral */
+  --color-night-50: #EEF3F0;
+  --color-night-100: #D9E2DD;
+  --color-night-200: #BECBC5;
+  --color-night-300: #A9B8B1;
+  --color-night-400: #879890;
+  --color-night-500: #66776F;
+  --color-night-600: #35473F;
+  --color-night-700: #26342F;
+  --color-night-800: #1B2622;
+  --color-night-900: #131B18;
+  --color-night-950: #0C1210;
+
+  /* Typography primitives */
+  --font-sans: "Instrument Sans", "Hind Siliguri", "Noto Sans Bengali", "Noto Sans SC", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", monospace;
+
+  --font-size-xs: 0.75rem;    /* 12px */
+  --font-size-sm: 0.875rem;   /* 14px */
+  --font-size-base: 1rem;     /* 16px */
+  --font-size-lg: 1.125rem;   /* 18px */
+  --font-size-xl: 1.25rem;    /* 20px */
+  --font-size-2xl: 1.5rem;    /* 24px */
+  --font-size-3xl: 1.875rem;  /* 30px */
+  --font-size-4xl: 2.25rem;   /* 36px */
+  --font-size-5xl: 3rem;      /* 48px */
+
+  --line-height-xs: 1rem;      /* 16px */
+  --line-height-sm: 1.25rem;   /* 20px */
+  --line-height-base: 1.5rem;  /* 24px */
+  --line-height-lg: 1.75rem;   /* 28px */
+  --line-height-xl: 2rem;      /* 32px */
+  --line-height-2xl: 2.25rem;  /* 36px */
+  --line-height-3xl: 2.75rem;  /* 44px */
+  --line-height-4xl: 3.375rem; /* 54px */
+
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0;
+  --tracking-wide: 0.06em;
+  --tracking-otp: 0.2em;
+
+  /* Spacing primitives - 4px base */
+  --space-0: 0;
+  --space-px: 1px;
+  --space-0-5: 0.125rem; /* 2px */
+  --space-1: 0.25rem;    /* 4px */
+  --space-1-5: 0.375rem; /* 6px */
+  --space-2: 0.5rem;     /* 8px */
+  --space-2-5: 0.625rem; /* 10px */
+  --space-3: 0.75rem;    /* 12px */
+  --space-3-5: 0.875rem; /* 14px */
+  --space-4: 1rem;       /* 16px */
+  --space-5: 1.25rem;    /* 20px */
+  --space-6: 1.5rem;     /* 24px */
+  --space-7: 1.75rem;    /* 28px */
+  --space-8: 2rem;       /* 32px */
+  --space-10: 2.5rem;    /* 40px */
+  --space-12: 3rem;      /* 48px */
+  --space-16: 4rem;      /* 64px */
+  --space-20: 5rem;      /* 80px */
+
+  /* Radius primitives */
+  --radius-none: 0;
+  --radius-xs: 0.25rem;  /* 4px */
+  --radius-sm: 0.5rem;   /* 8px */
+  --radius-md: 0.75rem;  /* 12px */
+  --radius-lg: 1rem;     /* 16px */
+  --radius-xl: 1.25rem;  /* 20px */
+  --radius-2xl: 1.5rem;  /* 24px */
+  --radius-full: 9999px;
+
+  /* Shadow primitives */
+  --shadow-xs: 0 1px 2px rgb(33 28 23 / 0.06);
+  --shadow-sm: 0 1px 3px rgb(33 28 23 / 0.08), 0 1px 2px -1px rgb(33 28 23 / 0.05);
+  --shadow-md: 0 10px 24px -12px rgb(33 28 23 / 0.22), 0 2px 6px rgb(33 28 23 / 0.05);
+  --shadow-lg: 0 24px 48px -20px rgb(33 28 23 / 0.28), 0 4px 12px rgb(33 28 23 / 0.06);
+
+  /* Motion primitives */
+  --duration-fast: 120ms;
+  --duration-normal: 180ms;
+  --duration-slow: 280ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+  /* Z-index primitives */
+  --z-sticky: 10;
+  --z-dropdown: 20;
+  --z-overlay: 30;
+  --z-modal: 40;
+  --z-toast: 50;
+  --z-tooltip: 60;
+
+  /* ============================================================
+   * 2. SEMANTIC TOKENS - LIGHT THEME
+   * ============================================================ */
+
+  /* Surfaces and text */
+  --color-bg: var(--color-sand-50);
+  --color-bg-subtle: var(--color-sand-100);
+  --color-surface: var(--color-paper);
+  --color-surface-muted: var(--color-sand-100);
+  --color-surface-inverse: var(--color-teal-900);
+  --color-fg: var(--color-sand-900);
+  --color-fg-muted: var(--color-sand-600);
+  --color-icon-muted: var(--color-sand-500); /* icons only, never text */
+  --color-fg-inverse: var(--color-sand-50);
+
+  /* Lines and focus */
+  --color-border: var(--color-sand-200);
+  --color-border-strong: var(--color-sand-300);
+  --color-border-input: var(--color-sand-500);
+  --color-ring: var(--color-teal-500);
+  --color-overlay: rgb(12 20 17 / 0.48);
+  --color-overlay-soft: rgb(12 20 17 / 0.24);
+
+  /* Brand and actions */
+  --color-primary: var(--color-teal-700);
+  --color-primary-hover: var(--color-teal-800);
+  --color-primary-active: var(--color-teal-900);
+  --color-primary-fg: var(--color-paper);
+  --color-primary-soft: var(--color-teal-100);
+  --color-primary-soft-fg: var(--color-teal-800);
+
+  /* Accent - stars, premium, trial, highlights */
+  --color-accent: var(--color-amber-300);
+  --color-accent-hover: var(--color-amber-400);
+  --color-accent-active: var(--color-amber-500);
+  --color-accent-fg: var(--color-sand-900);
+  --color-accent-soft: var(--color-amber-100);
+  --color-accent-soft-fg: var(--color-amber-800);
+
+  /* Money and status */
+  --color-income: var(--color-green-700);
+  --color-income-soft: var(--color-green-100);
+  --color-income-soft-fg: var(--color-green-800);
+  --color-expense: var(--color-red-700);
+  --color-expense-soft: var(--color-red-100);
+  --color-expense-soft-fg: var(--color-red-800);
+  --color-success: var(--color-green-700);
+  --color-success-soft: var(--color-green-100);
+  --color-success-soft-fg: var(--color-green-800);
+  --color-warning: var(--color-amber-400);
+  --color-warning-fg: var(--color-sand-900);
+  --color-warning-soft: var(--color-amber-100);
+  --color-warning-soft-fg: var(--color-amber-800);
+  --color-danger: var(--color-red-600);
+  --color-danger-hover: var(--color-red-700);
+  --color-danger-active: var(--color-red-800);
+  --color-danger-fg: var(--color-paper);
+  --color-danger-soft: var(--color-red-100);
+  --color-danger-soft-fg: var(--color-red-800);
+  --color-info: var(--color-teal-700);
+  --color-info-soft: var(--color-teal-100);
+  --color-info-soft-fg: var(--color-teal-800);
+
+  /* Navigation */
+  --color-sidebar-bg: var(--color-teal-900);
+  --color-sidebar-fg: var(--color-sand-100);
+  --color-sidebar-muted: var(--color-teal-200);
+  --color-sidebar-active-bg: rgb(255 253 248 / 0.14);
+  --color-sidebar-hover-bg: rgb(255 253 248 / 0.08);
+  --color-sidebar-active-fg: var(--color-paper);
+  --color-sidebar-indicator: var(--color-amber-300);
+
+  /* Swatches - light: soft background + strong foreground */
+  --color-swatch-teal-bg: var(--color-teal-100);
+  --color-swatch-teal-fg: var(--color-teal-800);
+  --color-swatch-green-bg: var(--color-green-100);
+  --color-swatch-green-fg: var(--color-green-800);
+  --color-swatch-amber-bg: var(--color-amber-100);
+  --color-swatch-amber-fg: var(--color-amber-800);
+  --color-swatch-red-bg: var(--color-red-100);
+  --color-swatch-red-fg: var(--color-red-800);
+  --color-swatch-blue-bg: var(--color-blue-100);
+  --color-swatch-blue-fg: var(--color-blue-700);
+  --color-swatch-rose-bg: var(--color-rose-100);
+  --color-swatch-rose-fg: var(--color-rose-700);
+  --color-swatch-olive-bg: var(--color-olive-100);
+  --color-swatch-olive-fg: var(--color-olive-700);
+  --color-swatch-slate-bg: var(--color-slate-100);
+  --color-swatch-slate-fg: var(--color-slate-700);
+  --color-swatch-clay-bg: var(--color-clay-100);
+  --color-swatch-clay-fg: var(--color-clay-700);
+
+  /* Layout */
+  --layout-sidebar-width: 15.5rem;       /* 248px */
+  --layout-rail-width: 4.5rem;           /* 72px */
+  --layout-topbar-height: 4rem;          /* 64px */
+  --layout-topbar-height-mobile: 3.5rem; /* 56px */
+  --layout-bottomnav-height: 4rem;       /* 64px */
+  --layout-fab-size: 3.5rem;             /* 56px */
+  --layout-content-max: 80rem;           /* 1280px */
+  --layout-content-narrow: 45rem;        /* 720px */
+  --layout-panel-width: 22.5rem;         /* 360px */
+  --layout-sheet-panel-width: 25rem;     /* 400px */
+  --layout-page-gutter: var(--space-4);
+  --layout-section-gap: var(--space-6);
+
+  /* Type roles */
+  --text-page-title: var(--font-size-2xl);
+  --leading-page-title: var(--line-height-xl);
+  --text-page-title-lg: var(--font-size-3xl);
+  --leading-page-title-lg: 2.375rem; /* 38px */
+  --text-section-title: var(--font-size-lg);
+  --leading-section-title: var(--line-height-lg);
+  --text-card-title: var(--font-size-base);
+  --leading-card-title: var(--line-height-base);
+  --text-body: var(--font-size-base);
+  --leading-body: var(--line-height-base);
+  --text-body-sm: var(--font-size-sm);
+  --leading-body-sm: var(--line-height-sm);
+  --text-label: var(--font-size-sm);
+  --leading-label: var(--line-height-sm);
+  --text-caption: var(--font-size-xs);
+  --leading-caption: var(--line-height-xs);
+  --text-overline: var(--font-size-xs);
+  --leading-overline: var(--line-height-xs);
+  --text-money-hero: var(--font-size-4xl);
+  --leading-money-hero: var(--line-height-3xl);
+  --text-money-hero-lg: var(--font-size-5xl);
+  --leading-money-hero-lg: var(--line-height-4xl);
+  --text-money-lg: var(--font-size-2xl);
+  --leading-money-lg: var(--line-height-xl);
+  --text-money-md: var(--font-size-lg);
+  --leading-money-md: var(--line-height-lg);
+
+  /* ============================================================
+   * 3. COMPONENT TOKENS
+   * ============================================================ */
+
+  /* Button */
+  --button-bg: var(--color-primary);
+  --button-fg: var(--color-primary-fg);
+  --button-hover-bg: var(--color-primary-hover);
+  --button-active-bg: var(--color-primary-active);
+  --button-secondary-bg: var(--color-surface);
+  --button-secondary-fg: var(--color-fg);
+  --button-secondary-hover-bg: var(--color-surface-muted);
+  --button-secondary-border: var(--color-border-input);
+  --button-ghost-hover-bg: var(--color-surface-muted);
+  --button-destructive-bg: var(--color-danger);
+  --button-destructive-fg: var(--color-danger-fg);
+  --button-destructive-hover-bg: var(--color-danger-hover);
+  --button-disabled-opacity: 0.5;
+  --button-radius: var(--radius-md);
+  --button-height-sm: 2rem;    /* 32px - desktop inline only */
+  --button-height-md: 2.75rem; /* 44px */
+  --button-height-lg: 3rem;    /* 48px */
+  --button-padding-x-sm: var(--space-3);
+  --button-padding-x-md: var(--space-4);
+  --button-padding-x-lg: var(--space-6);
+  --button-font-size: var(--font-size-sm);
+  --button-font-weight: var(--font-weight-semibold);
+  --icon-button-size: 2.75rem;        /* 44px */
+  --icon-button-size-desktop: 2.5rem; /* 40px */
+
+  /* Input */
+  --input-height: 2.75rem;        /* 44px desktop; 48px mobile via media query */
+  --input-bg: var(--color-surface);
+  --input-fg: var(--color-fg);
+  --input-placeholder: var(--color-fg-muted);
+  --input-border: var(--color-border-input);
+  --input-border-hover: var(--color-fg-muted);
+  --input-border-focus: var(--color-ring);
+  --input-border-error: var(--color-danger);
+  --input-radius: var(--radius-md);
+  --input-padding-x: var(--space-3);
+  --input-font-size: var(--font-size-sm);
+
+  /* Card */
+  --card-bg: var(--color-surface);
+  --card-fg: var(--color-fg);
+  --card-border: var(--color-border);
+  --card-radius: var(--radius-lg);
+  --card-padding: var(--space-4);
+  --card-padding-lg: var(--space-6);
+  --card-shadow: var(--shadow-xs);
+  --card-shadow-hover: var(--shadow-sm);
+
+  /* Badge and chip */
+  --badge-radius: var(--radius-full);
+  --badge-padding-x: var(--space-2);
+  --badge-padding-y: var(--space-1);
+  --badge-font-size: var(--font-size-xs);
+  --badge-font-weight: var(--font-weight-medium);
+
+  /* Dialog and sheet */
+  --dialog-max-width-sm: 24rem; /* 384px */
+  --dialog-max-width-md: 32rem; /* 512px */
+  --dialog-max-width-lg: 40rem; /* 640px */
+  --dialog-max-width-xl: 48rem; /* 768px */
+  --dialog-bg: var(--color-surface);
+  --dialog-fg: var(--color-fg);
+  --dialog-border: var(--color-border);
+  --dialog-radius: var(--radius-xl);
+  --dialog-padding: var(--space-6);
+  --dialog-shadow: var(--shadow-lg);
+  --sheet-radius: var(--radius-2xl);
+  --sheet-max-height: 92dvh;
+
+  /* Table */
+  --table-header-bg: var(--color-surface-muted);
+  --table-header-fg: var(--color-fg-muted);
+  --table-row-bg: var(--color-surface);
+  --table-row-hover-bg: var(--color-surface-muted);
+  --table-row-fg: var(--color-fg);
+  --table-border: var(--color-border);
+  --table-cell-padding-x: var(--space-4);
+  --table-cell-padding-y: var(--space-3);
+
+  /* Bottom navigation */
+  --bottomnav-bg: var(--color-surface);
+  --bottomnav-border: var(--color-border);
+  --bottomnav-fg: var(--color-fg-muted);
+  --bottomnav-active-fg: var(--color-primary);
+  --bottomnav-active-bg: var(--color-primary-soft);
+  --nav-item-radius: var(--radius-md);
+
+  /* Transition shorthands */
+  --transition-colors: color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+  --transition-shadow: box-shadow var(--duration-normal) var(--ease-out);
+  --transition-transform: transform var(--duration-normal) var(--ease-out);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --layout-page-gutter: var(--space-6);
+    --layout-section-gap: var(--space-8);
+    --input-height: 3rem; /* 48px on touch-first tablet widths */
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --layout-page-gutter: var(--space-8);
+    --input-height: 2.75rem;
+    --text-page-title: var(--text-page-title-lg);
+    --leading-page-title: var(--leading-page-title-lg);
+    --text-money-hero: var(--text-money-hero-lg);
+    --leading-money-hero: var(--leading-money-hero-lg);
+  }
+}
+
+/* ============================================================
+ * DARK THEME
+ * ============================================================ */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-bg: var(--color-night-950);
+  --color-bg-subtle: var(--color-night-900);
+  --color-surface: var(--color-night-900);
+  --color-surface-muted: var(--color-night-800);
+  --color-surface-inverse: var(--color-sand-100);
+  --color-fg: var(--color-night-50);
+  --color-fg-muted: var(--color-night-300);
+  --color-icon-muted: var(--color-night-400);
+  --color-fg-inverse: var(--color-sand-900);
+
+  --color-border: var(--color-night-700);
+  --color-border-strong: var(--color-night-600);
+  --color-border-input: var(--color-night-500);
+  --color-ring: var(--color-teal-300);
+  --color-overlay: rgb(0 0 0 / 0.64);
+  --color-overlay-soft: rgb(0 0 0 / 0.40);
+
+  --color-primary: var(--color-teal-300);
+  --color-primary-hover: var(--color-teal-200);
+  --color-primary-active: var(--color-teal-400);
+  --color-primary-fg: var(--color-teal-950);
+  --color-primary-soft: var(--color-teal-900);
+  --color-primary-soft-fg: var(--color-teal-100);
+
+  --color-accent: var(--color-amber-300);
+  --color-accent-hover: var(--color-amber-200);
+  --color-accent-active: var(--color-amber-400);
+  --color-accent-fg: var(--color-sand-900);
+  --color-accent-soft: var(--color-amber-900);
+  --color-accent-soft-fg: var(--color-amber-200);
+
+  --color-income: var(--color-green-300);
+  --color-income-soft: var(--color-green-900);
+  --color-income-soft-fg: var(--color-green-200);
+  --color-expense: var(--color-red-300);
+  --color-expense-soft: var(--color-red-900);
+  --color-expense-soft-fg: var(--color-red-200);
+  --color-success: var(--color-green-300);
+  --color-success-soft: var(--color-green-900);
+  --color-success-soft-fg: var(--color-green-200);
+  --color-warning: var(--color-amber-300);
+  --color-warning-fg: var(--color-sand-900);
+  --color-warning-soft: var(--color-amber-900);
+  --color-warning-soft-fg: var(--color-amber-200);
+  --color-danger: var(--color-red-300);
+  --color-danger-hover: var(--color-red-200);
+  --color-danger-active: var(--color-red-400);
+  --color-danger-fg: var(--color-night-950);
+  --color-danger-soft: var(--color-red-900);
+  --color-danger-soft-fg: var(--color-red-200);
+  --color-info: var(--color-teal-300);
+  --color-info-soft: var(--color-teal-900);
+  --color-info-soft-fg: var(--color-teal-100);
+
+  --color-sidebar-bg: var(--color-teal-950);
+  --color-sidebar-fg: var(--color-sand-100);
+  --color-sidebar-muted: var(--color-teal-200);
+  --color-sidebar-active-bg: rgb(255 253 248 / 0.12);
+  --color-sidebar-hover-bg: rgb(255 253 248 / 0.06);
+  --color-sidebar-active-fg: var(--color-paper);
+  --color-sidebar-indicator: var(--color-amber-300);
+
+  --color-swatch-teal-bg: var(--color-teal-900);
+  --color-swatch-teal-fg: var(--color-teal-200);
+  --color-swatch-green-bg: var(--color-green-900);
+  --color-swatch-green-fg: var(--color-green-200);
+  --color-swatch-amber-bg: var(--color-amber-900);
+  --color-swatch-amber-fg: var(--color-amber-200);
+  --color-swatch-red-bg: var(--color-red-900);
+  --color-swatch-red-fg: var(--color-red-200);
+  --color-swatch-blue-bg: var(--color-blue-800);
+  --color-swatch-blue-fg: var(--color-blue-200);
+  --color-swatch-rose-bg: var(--color-rose-800);
+  --color-swatch-rose-fg: var(--color-rose-200);
+  --color-swatch-olive-bg: var(--color-olive-800);
+  --color-swatch-olive-fg: var(--color-olive-200);
+  --color-swatch-slate-bg: var(--color-slate-800);
+  --color-swatch-slate-fg: var(--color-slate-200);
+  --color-swatch-clay-bg: var(--color-clay-800);
+  --color-swatch-clay-fg: var(--color-clay-200);
+
+  --shadow-xs: 0 1px 2px rgb(0 0 0 / 0.32);
+  --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.40), 0 1px 2px -1px rgb(0 0 0 / 0.30);
+  --shadow-md: 0 12px 28px -12px rgb(0 0 0 / 0.60), 0 2px 6px rgb(0 0 0 / 0.40);
+  --shadow-lg: 0 28px 56px -24px rgb(0 0 0 / 0.70), 0 6px 16px rgb(0 0 0 / 0.40);
+  --card-shadow: var(--shadow-xs);
+  --card-shadow-hover: var(--shadow-sm);
+  --dialog-shadow: var(--shadow-lg);
+}
+
+/* ============================================================
+ * BASE HELPERS
+ * ============================================================ */
+
+[data-money],
+.money {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}
