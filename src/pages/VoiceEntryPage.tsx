@@ -154,22 +154,23 @@ export function VoiceEntryPage() {
   const [listening, setListening] = useState(false);
   const [parsing, setParsing] = useState(false);
   const [transcript, setTranscript] = useState('');
-  const [interim, setInterim] = useState('');
   const [manual, setManual] = useState('');
   const [entries, setEntries] = useState<ParsedEntry[]>([]);
   const [saving, setSaving] = useState(false);
-  const recognitionRef = useRef<any>(null);
-  const transcriptRef = useRef('');
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
 
   useEffect(() => {
-    const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!Ctor) setSupported(false);
+    const ok = typeof window.MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+    if (!ok) setSupported(false);
     return () => {
       try {
-        recognitionRef.current?.stop?.();
+        recorderRef.current?.stop?.();
       } catch {
         // ignore
       }
+      streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
 
@@ -210,7 +211,7 @@ export function VoiceEntryPage() {
         try {
           const token = await getToken();
           if (token) {
-            const res = await api.post<{ entries?: AiEntry[] }>(token, '/voice/parse', {
+            const res = await api.post<{ entries?: AiEntry[]; transcript?: string }>(token, '/voice/parse', {
               text: clean,
               categories: allCats.map((c) => ({
                 id: c.id,
@@ -219,6 +220,7 @@ export function VoiceEntryPage() {
               })),
             });
             parsed = mapAiEntries(res.entries ?? [], allCats, wallet?.id ?? '', clean);
+            if (res.transcript) setTranscript(res.transcript);
           }
         } catch {
           // Fall back to the simple local parser below.
@@ -238,64 +240,98 @@ export function VoiceEntryPage() {
     }
   };
 
-  const startListening = () => {
-    const Ctor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!Ctor) {
-      setSupported(false);
+  const analyzeAudio = async (audio: string, mimeType: string) => {
+    if (parsing) return;
+    if (mode !== 'clerk') {
+      toast('Voice needs sign in. Type the sentence below instead.', 'info');
       return;
     }
+    setParsing(true);
     try {
-      const rec = new Ctor();
-      rec.lang = 'bn-BD';
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.maxAlternatives = 1;
-      transcriptRef.current = '';
-      setEntries([]);
-      rec.onstart = () => setListening(true);
-      rec.onend = () => {
+      const wallet = wallets.find((w) => w.data.isDefault) ?? wallets[0];
+      const token = await getToken();
+      if (!token) {
+        toast('Session expired. Sign in again.', 'error');
+        return;
+      }
+      const res = await api.post<{ entries?: AiEntry[]; transcript?: string }>(token, '/voice/parse', {
+        audio,
+        mimeType,
+        categories: allCats.map((c) => ({
+          id: c.id,
+          name: String(c.data.name ?? ''),
+          type: String(c.data.type ?? 'expense'),
+        })),
+      });
+      if (res.transcript) setTranscript(res.transcript);
+      const parsed = mapAiEntries(res.entries ?? [], allCats, wallet?.id ?? '', res.transcript || 'Voice entry');
+      if (parsed.length === 0) {
+        setEntries([]);
+        toast('No amount found in the recording. Try again.', 'info');
+        return;
+      }
+      setEntries(parsed);
+      toast(`Found ${parsed.length} ${parsed.length === 1 ? 'entry' : 'entries'}. Check and add.`, 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Could not read the recording. Try again.', 'error');
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const startListening = async () => {
+    if (!supported || listening) return;
+    setEntries([]);
+    setTranscript('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      streamRef.current = stream;
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
         setListening(false);
-        setInterim('');
-        void analyze(transcriptRef.current);
-      };
-      rec.onerror = (e: any) => {
-        setListening(false);
-        if (e?.error !== 'no-speech' && e?.error !== 'aborted') {
-          toast(e?.error ? `Mic error: ${e.error}` : 'Could not listen. Try again.', 'error');
+        stream.getTracks().forEach((t) => t.stop());
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        chunksRef.current = [];
+        if (blob.size === 0) {
+          toast('No audio recorded. Try again.', 'info');
+          return;
         }
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result ?? '');
+          const base64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
+          void analyzeAudio(base64, blob.type);
+        };
+        reader.onerror = () => toast('Could not read the recording. Try again.', 'error');
+        reader.readAsDataURL(blob);
       };
-      rec.onresult = (e: any) => {
-        let finalText = '';
-        let interimText = '';
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const r = e.results[i];
-          const t = r[0]?.transcript ?? '';
-          if (r.isFinal) finalText += t + ' ';
-          else interimText += t;
-        }
-        if (finalText.trim()) {
-          transcriptRef.current = (transcriptRef.current ? transcriptRef.current + ' ' : '') + finalText.trim();
-          setTranscript(transcriptRef.current);
-          setInterim('');
-        } else {
-          setInterim(interimText);
-        }
-      };
-      recognitionRef.current = rec;
-      rec.start();
-    } catch {
+      recorder.start();
+      setListening(true);
+    } catch (err) {
       setListening(false);
-      toast('Could not start the microphone.', 'error');
+      const name = (err as { name?: string })?.name;
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        toast('Microphone permission is blocked. Allow it in the browser and try again.', 'error');
+      } else if (name === 'NotFoundError') {
+        toast('No microphone found. Type the sentence below instead.', 'error');
+      } else {
+        toast('Could not start the microphone.', 'error');
+      }
     }
   };
 
   const stopListening = () => {
-    try {
-      recognitionRef.current?.stop?.();
-    } catch {
-      // ignore
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      recorder.stop();
+    } else {
+      setListening(false);
     }
-    setListening(false);
   };
 
   const addAll = async () => {
@@ -326,7 +362,7 @@ export function VoiceEntryPage() {
     <>
       <PageHeader
         title="Voice Entry"
-        description="Speak many income and expenses in Bangla. AI separates them and picks a category. Check the list, then add."
+        description="Speak many income and expenses in Bangla. AI writes what you said, separates income and expense, and picks a category. Check the list, then add."
         backTo="/"
       />
 
@@ -337,13 +373,13 @@ export function VoiceEntryPage() {
             <p>Tap the mic, speak, then tap stop. Example: "500 taka khawa, 200 taka bus, 1000 taka salary, 300 taka bonus".</p>
           </div>
           <Badge tone={listening ? 'warning' : parsing ? 'primary' : 'neutral'}>
-            {listening ? 'Listening' : parsing ? 'Reading' : supported ? 'Ready' : 'Not supported'}
+            {listening ? 'Recording' : parsing ? 'Reading' : supported ? 'Ready' : 'Not supported'}
           </Badge>
         </div>
 
         {!supported && (
           <p className="field-error" role="alert">
-            This browser does not support voice input. Type the sentence below instead.
+            This browser cannot record voice. Type the sentence below instead.
           </p>
         )}
 
@@ -357,12 +393,11 @@ export function VoiceEntryPage() {
           )}
         </div>
 
-        {(transcript || interim) && (
+        {(transcript) && (
           <div className="field" style={{ marginTop: 16 }}>
             <span className="field-label">Heard</span>
             <div className="card" style={{ padding: 12 }}>
               <p style={{ margin: 0 }}>{transcript}</p>
-              {interim && <p style={{ margin: '6px 0 0', opacity: 0.6 }}>{interim}</p>}
             </div>
           </div>
         )}
@@ -392,10 +427,8 @@ export function VoiceEntryPage() {
             variant="ghost"
             onClick={() => {
               setTranscript('');
-              setInterim('');
               setManual('');
               setEntries([]);
-              transcriptRef.current = '';
             }}
           >
             Clear

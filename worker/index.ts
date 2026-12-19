@@ -406,7 +406,8 @@ app.delete('/api/books/:id', async (c) => {
 
 const VOICE_SYSTEM_PROMPT = `You are a bookkeeping parser for a Bangladeshi personal finance app.
 The user speaks in Bangla, Bangla written with English letters (romanized), English, or a mix.
-Extract every separate income and expense transaction from the text.
+The input is typed text or a voice recording. If it is audio, transcribe what was said first, then extract every separate income and expense transaction.
+Put the Bangla transcript of the audio in the transcript field. Keep it as one string. For typed text, use the text itself as transcript.
 
 Rules:
 1. Split the text into individual transactions even when there is no punctuation. Words like "ar", "ebong", "tarpor", "and", "then", "আর", "এবং", "তারপর" often separate items.
@@ -422,6 +423,7 @@ Rules:
 const GEMINI_SCHEMA = {
   type: 'OBJECT',
   properties: {
+    transcript: { type: 'STRING' },
     entries: {
       type: 'ARRAY',
       items: {
@@ -448,11 +450,21 @@ app.post('/api/voice/parse', async (c) => {
   const body = (await c.req.json().catch(() => null)) as
     | {
         text?: unknown;
+        audio?: unknown;
+        mimeType?: unknown;
         categories?: { id?: unknown; name?: unknown; type?: unknown }[];
       }
     | null;
   const text = typeof body?.text === 'string' ? body.text.trim().slice(0, 4000) : '';
-  if (!text) return c.json({ error: 'Speak or type something first.' }, 400);
+  const audio = typeof body?.audio === 'string' ? body.audio.trim() : '';
+  if (audio.length > 14_000_000) return c.json({ error: 'The recording is too long. Keep it under 2 minutes.' }, 413);
+  const AUDIO_MIMES = new Set([
+    'audio/webm', 'audio/ogg', 'audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/wav', 'audio/mpeg',
+    'audio/mp3', 'audio/aac', 'audio/x-aac', 'audio/flac', 'audio/pcm',
+  ]);
+  const audioMime = String(body?.mimeType ?? '').split(';')[0].trim().toLowerCase();
+  if (audio && !AUDIO_MIMES.has(audioMime)) return c.json({ error: 'Unsupported audio format.' }, 400);
+  if (!text && !audio) return c.json({ error: 'Speak or type something first.' }, 400);
 
   const categories = (Array.isArray(body?.categories) ? body.categories : [])
     .slice(0, 100)
@@ -467,6 +479,11 @@ app.post('/api/voice/parse', async (c) => {
   const model = encodeURIComponent((c.env.GEMINI_MODEL || 'gemini-3.5-flash').trim());
   const categoryLines = categories.map((cat) => `- id: ${cat.id} | name: ${cat.name} | type: ${cat.type}`).join('\n');
 
+  const userText = `Categories:\n${categoryLines}\n\n${audio ? 'Spoken audio is attached. Transcribe it, then extract the entries.' : `Spoken text:\n${text}`}`;
+  const parts = audio
+    ? [{ inlineData: { mimeType: audioMime, data: audio } }, { text: userText }]
+    : [{ text: userText }];
+
   let res: Response;
   try {
     res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
@@ -474,19 +491,14 @@ app.post('/api/voice/parse', async (c) => {
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: VOICE_SYSTEM_PROMPT }] },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: `Categories:\n${categoryLines}\n\nSpoken text:\n${text}` }],
-          },
-        ],
+        contents: [{ role: 'user', parts }],
         generationConfig: {
           temperature: 0.1,
           responseMimeType: 'application/json',
           responseSchema: GEMINI_SCHEMA,
         },
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(audio ? 55_000 : 20_000),
     });
   } catch (err) {
     console.error('Gemini request failed', err);
@@ -529,8 +541,9 @@ app.post('/api/voice/parse', async (c) => {
     })
     .filter((entry: { amount: number }) => Number.isFinite(entry.amount) && entry.amount > 0);
 
-  if (!entries.length) return c.json({ error: 'No amount found in the sentence.' }, 422);
-  return c.json({ entries });
+  const transcript = typeof parsed?.transcript === 'string' ? parsed.transcript.trim().slice(0, 4000) : '';
+  if (!entries.length) return c.json({ error: 'No amount found in the sentence.', transcript }, 422);
+  return c.json({ entries, transcript });
 });
 
 app.notFound((c) => c.json({ error: 'Not found.' }, 404));
